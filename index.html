@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jay's Lab</title>
+<meta name="description" content="Jay's Lab — 개인 실험실. 8개의 실험이 진행 중입니다.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230C0906'/%3E%3Ctext x='2' y='12' font-family='monospace' font-size='12' fill='%23FFB000'%3E%3E%3C/text%3E%3C/svg%3E">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+
+<style>
+  :root {
+    --bg:         #0C0906;
+    --surface:    #151009;
+    --border:     #3A2C18;
+    --amber:      #FFB000;
+    --amber-dim:  #C98A28;
+    --text:       #F0DFC0;
+    --muted:      #8A7355;
+    --danger:     #E0563D;
+
+    --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+    --font-sans: 'Pretendard', -apple-system, 'Apple SD Gothic Neo', sans-serif;
+
+    --fs-display: 48px;
+    --fs-cardno:  40px;
+    --fs-label:   12px;
+    --fs-caption: 11px;
+
+    --sp-1: 4px;   --sp-2: 8px;   --sp-3: 12px;
+    --sp-4: 16px;  --sp-5: 24px;  --sp-6: 32px;
+    --sp-7: 48px;  --sp-8: 64px;  --sp-9: 96px;
+
+    --dur-fast:   120ms;
+    --dur-mid:    180ms;
+    --dur-slow:   300ms;
+    --ease-out:   cubic-bezier(0.16, 1, 0.3, 1);
+
+    --radius: 0;
+    --border-w: 1px;
+    --container: 1200px;
+  }
+
+  @media (max-width: 640px) {
+    :root { --fs-display: 32px; --fs-cardno: 32px; }
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection { background: var(--amber-dim); color: var(--bg); }
+
+  :focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: 2px;
+  }
+
+  /* ---------- fixed CRT overlays ---------- */
+  .scanlines {
+    position: fixed; inset: 0; z-index: 9999; pointer-events: none;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0 2px,
+      rgba(0,0,0,0.06) 2px 3px
+    );
+  }
+
+  .vignette {
+    position: fixed; inset: 0; z-index: 9998; pointer-events: none;
+    background: radial-gradient(
+      ellipse at center,
+      transparent 55%,
+      rgba(0,0,0,0.5) 100%
+    );
+  }
+
+  /* ---------- cursor ---------- */
+  .cursor {
+    display: inline-block;
+    color: var(--amber);
+    animation: blink 1060ms steps(1) infinite;
+  }
+
+  @keyframes blink {
+    0%, 49% { opacity: 1; }
+    50%, 100% { opacity: 0; }
+  }
+
+  /* ---------- boot sequence ---------- */
+  #boot {
+    position: fixed; inset: 0; z-index: 10000;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: var(--sp-7);
+    font-family: var(--font-mono);
+    transition: opacity var(--dur-slow) var(--ease-out);
+  }
+
+  #boot.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  #boot .line {
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.8;
+    opacity: 0;
+    transform: translateY(0);
+  }
+
+  #boot .line.show { opacity: 1; }
+  #boot .line .amber { color: var(--amber); }
+  #boot .line .muted { color: var(--muted); }
+
+  #boot .prompt {
+    margin-top: var(--sp-4);
+    color: var(--amber);
+    font-size: 14px;
+  }
+
+  #boot-skip {
+    position: absolute;
+    left: 0; right: 0; bottom: var(--sp-7);
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: var(--fs-caption);
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+
+  /* ---------- fixed chrome: label + enter ---------- */
+  .chrome-top {
+    position: fixed;
+    top: var(--sp-5);
+    left: var(--sp-5);
+    z-index: 500;
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    letter-spacing: 0.12em;
+    color: var(--amber-dim);
+    text-transform: uppercase;
+    pointer-events: none;
+  }
+
+  .enter-control {
+    position: fixed;
+    right: var(--sp-5);
+    bottom: var(--sp-5);
+    z-index: 500;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+  }
+
+  .enter-status {
+    font-family: var(--font-mono);
+    font-size: var(--fs-caption);
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+
+  .enter-btn {
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    letter-spacing: 0.12em;
+    background: transparent;
+    border: var(--border-w) solid var(--border);
+    color: var(--amber-dim);
+    padding: var(--sp-3) var(--sp-5);
+    cursor: pointer;
+    border-radius: var(--radius);
+    transition: color var(--dur-fast) var(--ease-out),
+                border-color var(--dur-fast) var(--ease-out);
+  }
+
+  .enter-btn:hover {
+    color: var(--amber);
+    border-color: var(--amber);
+  }
+
+  .enter-btn:active {
+    background: var(--surface);
+  }
+
+  /* ---------- view 1: intro ---------- */
+  .view-intro {
+    position: relative;
+    z-index: 1;
+  }
+
+  .hero {
+    min-height: 100vh;
+    max-width: var(--container);
+    margin: 0 auto;
+    padding: var(--sp-7);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    position: relative;
+  }
+
+  .hero__title {
+    font-family: var(--font-mono);
+    font-size: var(--fs-display);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--amber);
+    margin: 0 0 var(--sp-3);
+    text-shadow: 0 0 6px rgba(255,176,0,0.25);
+  }
+
+  .hero__sub {
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin: 0;
+  }
+
+  @media (max-width: 640px) {
+    .hero { padding: var(--sp-5); }
+    .chrome-top { top: var(--sp-4); left: var(--sp-4); }
+    .enter-control { right: var(--sp-4); bottom: var(--sp-4); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* ---------- view 2: project list ---------- */
+  [hidden] { display: none !important; }
+
+  .view-list {
+    max-width: var(--container);
+    margin: 0 auto;
+    padding: var(--sp-7);
+  }
+
+  .list-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: var(--sp-4);
+    margin-bottom: var(--sp-5);
+    border-bottom: var(--border-w) solid var(--border);
+  }
+
+  .list-header__links {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+  }
+
+  .list-header__links .enter-btn {
+    text-decoration: none;
+    display: inline-block;
+  }
+
+  .list-header__logo {
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--amber);
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  .list-status {
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    letter-spacing: 0.08em;
+    color: var(--amber-dim);
+    margin: 0 0 var(--sp-6);
+  }
+
+  .project-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--sp-5);
+  }
+
+  @media (min-width: 641px) {
+    .project-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  @media (min-width: 1025px) {
+    .project-grid { grid-template-columns: repeat(4, 1fr); }
+  }
+
+  .project-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    min-height: 200px;
+    padding: var(--sp-5);
+    background: var(--surface);
+    border: var(--border-w) solid var(--border);
+    border-radius: var(--radius);
+    color: inherit;
+    font-family: inherit;
+    cursor: pointer;
+    transition: border-color var(--dur-fast) var(--ease-out),
+                transform var(--dur-fast) var(--ease-out),
+                background var(--dur-fast) var(--ease-out);
+  }
+
+  .project-card:hover {
+    border-color: var(--amber);
+    transform: translateY(-2px);
+  }
+
+  .project-card:active {
+    background: #1C130A;
+  }
+
+  .project-card__no {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: var(--fs-cardno);
+    line-height: 1;
+    color: var(--amber-dim);
+    margin: 0 0 var(--sp-3);
+  }
+
+  .project-card__badge {
+    display: inline-block;
+    min-width: 16ch;
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    letter-spacing: 0.1em;
+    margin: 0 0 var(--sp-4);
+  }
+
+  .project-card__badge.is-coming-soon { color: var(--amber-dim); }
+  .project-card__badge.is-in-progress { color: var(--text); }
+  .project-card__badge.is-done { color: var(--amber); }
+
+  .project-card__desc {
+    font-size: 15px;
+    color: var(--text);
+    margin: 0 0 var(--sp-4);
+    flex-grow: 1;
+  }
+
+  .project-card__tags {
+    font-family: var(--font-mono);
+    font-size: var(--fs-caption);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0;
+  }
+
+  .list-footer {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    margin-top: var(--sp-7);
+    padding-top: var(--sp-4);
+    border-top: var(--border-w) solid var(--border);
+    font-family: var(--font-mono);
+    font-size: var(--fs-caption);
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+
+  /* ---------- modal ---------- */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--sp-5);
+    background: rgba(6,4,2,0.85);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms var(--ease-out);
+  }
+
+  .modal-overlay.active {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  body.modal-open { overflow: hidden; }
+
+  .modal {
+    width: 100%;
+    max-width: 480px;
+    padding: var(--sp-6);
+    background: var(--surface);
+    border: var(--border-w) solid var(--border);
+  }
+
+  .modal__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: var(--sp-3);
+    margin-bottom: var(--sp-4);
+    border-bottom: var(--border-w) solid var(--border);
+  }
+
+  .modal__title {
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    letter-spacing: 0.1em;
+    color: var(--amber);
+    margin: 0;
+  }
+
+  .modal__close {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 22px;
+    line-height: 1;
+    padding: var(--sp-1);
+    cursor: pointer;
+    transition: color var(--dur-fast) var(--ease-out);
+  }
+
+  .modal__close:hover { color: var(--amber); }
+
+  .modal__status {
+    font-family: var(--font-mono);
+    font-size: var(--fs-caption);
+    letter-spacing: 0.08em;
+    color: var(--amber-dim);
+    margin: 0 0 var(--sp-4);
+  }
+
+  .modal__desc {
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--text);
+    margin: 0 0 var(--sp-4);
+  }
+
+  .modal__tags {
+    font-family: var(--font-mono);
+    font-size: var(--fs-caption);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0;
+  }
+
+  @media (max-width: 640px) {
+    .view-list { padding: var(--sp-5); }
+  }
+</style>
+</head>
+<body>
+
+<div id="boot" role="status" aria-live="polite">
+  <div class="line" data-line="0">JAYS LAB SYSTEM v1.0</div>
+  <div class="line" data-line="1">MEMORY CHECK ......... <span class="amber">OK</span></div>
+  <div class="line" data-line="2">LOADING EXPERIMENTS .. <span class="amber">8 FOUND</span></div>
+  <div class="line" data-line="3">STATUS ............... <span class="amber">ALL RUNNING</span></div>
+  <div class="line prompt" data-line="4">&gt; <span class="cursor">▋</span></div>
+</div>
+<div id="boot-skip">[ press any key to skip ]</div>
+
+<div class="scanlines"></div>
+<div class="vignette"></div>
+
+<div class="chrome-top">jays_lab</div>
+
+<div class="enter-control">
+  <span class="enter-status" id="enterStatus"></span>
+  <button class="enter-btn" id="enterBtn" type="button">[ ENTER ]</button>
+</div>
+
+<main class="view-intro" id="viewIntro">
+
+  <section class="hero">
+    <h1 class="hero__title">&gt; jays_lab <span class="cursor">▋</span></h1>
+    <p class="hero__sub">// 8 experiments running</p>
+  </section>
+
+</main>
+
+<section class="view-list" id="viewList" hidden>
+  <header class="list-header">
+    <button class="list-header__logo" id="logoBtn" type="button">jays_lab</button>
+    <nav class="list-header__links">
+      <a class="enter-btn" href="https://github.com/" target="_blank" rel="noopener">GITHUB</a>
+      <a class="enter-btn" href="mailto:contact@example.com">MAIL</a>
+    </nav>
+  </header>
+
+  <p class="list-status" id="listStatus">STATUS: 8 EXPERIMENTS &middot; ALL RUNNING <span class="cursor">&#9611;</span></p>
+
+  <div class="project-grid" id="projectGrid"></div>
+
+  <footer class="list-footer">
+    <span>&copy; 2026 JAY'S LAB</span>
+    <span>LAST UPDATED: 2026.08.18</span>
+  </footer>
+</section>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal__header">
+      <h2 class="modal__title" id="modalTitle">PROJECT 01</h2>
+      <button class="modal__close" id="modalClose" type="button" aria-label="CLOSE">&times;</button>
+    </div>
+    <p class="modal__status" id="modalStatus">STATUS: COMING SOON</p>
+    <p class="modal__desc" id="modalDesc"></p>
+    <p class="modal__tags" id="modalTags"></p>
+  </div>
+</div>
+
+<script>
+(function () {
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var boot = document.getElementById('boot');
+  var bootSkip = document.getElementById('boot-skip');
+  var lines = boot.querySelectorAll('.line');
+  var alreadyBooted = sessionStorage.getItem('jayslab-booted') === '1';
+  var bootDone = false;
+
+  function finishBoot() {
+    if (bootDone) return;
+    bootDone = true;
+    boot.classList.add('hidden');
+    bootSkip.style.display = 'none';
+    sessionStorage.setItem('jayslab-booted', '1');
+    window.removeEventListener('keydown', finishBoot);
+    window.removeEventListener('pointerdown', finishBoot);
+    setTimeout(function () { boot.style.display = 'none'; }, 300);
+  }
+
+  if (alreadyBooted || reduceMotion) {
+    finishBoot();
+    boot.style.display = 'none';
+  } else {
+    window.addEventListener('keydown', finishBoot);
+    window.addEventListener('pointerdown', finishBoot);
+    lines.forEach(function (line, i) {
+      setTimeout(function () { line.classList.add('show'); }, i * 220);
+    });
+    setTimeout(finishBoot, lines.length * 220 + 400);
+  }
+
+  /* ---------- ENTER control ---------- */
+  var enterBtn = document.getElementById('enterBtn');
+  var enterStatus = document.getElementById('enterStatus');
+  var entering = false;
+
+  function enter() {
+    if (entering) return;
+    entering = true;
+    enterStatus.textContent = 'ACCESS GRANTED';
+    setTimeout(function () {
+      enterStatus.textContent = '';
+      entering = false;
+      showList();
+    }, 600);
+  }
+
+  enterBtn.addEventListener('click', enter);
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && bootDone && !entering && !viewIntro.hidden) enter();
+  });
+
+  /* ---------- view switching ---------- */
+  var viewIntro = document.getElementById('viewIntro');
+  var viewList = document.getElementById('viewList');
+  var logoBtn = document.getElementById('logoBtn');
+  var chromeTop = document.querySelector('.chrome-top');
+  var enterControl = document.querySelector('.enter-control');
+
+  function showList() {
+    viewIntro.hidden = true;
+    viewList.hidden = false;
+    chromeTop.hidden = true;
+    enterControl.hidden = true;
+    window.scrollTo(0, 0);
+  }
+
+  function showIntro() {
+    viewList.hidden = true;
+    viewIntro.hidden = false;
+    chromeTop.hidden = false;
+    enterControl.hidden = false;
+    window.scrollTo(0, 0);
+  }
+
+  logoBtn.addEventListener('click', showIntro);
+
+  /* ---------- project data ---------- */
+  var projects = [
+    { id: 1, number: '01', title: 'Project 01', description: '데이터 시각화 실험', tags: ['DATA', 'VIZ'], status: 'coming-soon', link: null, repo: null },
+    { id: 2, number: '02', title: 'Project 02', description: '웹 인터랙션 실험', tags: ['JS', 'UI'], status: 'coming-soon', link: null, repo: null },
+    { id: 3, number: '03', title: 'Project 03', description: 'API 통합 실험', tags: ['API', 'BACKEND'], status: 'coming-soon', link: null, repo: null },
+    { id: 4, number: '04', title: 'Project 04', description: '자동화 도구 실험', tags: ['AUTOMATION', 'TOOLING'], status: 'coming-soon', link: null, repo: null },
+    { id: 5, number: '05', title: 'Project 05', description: '머신러닝 프로토타입', tags: ['ML', 'PYTHON'], status: 'coming-soon', link: null, repo: null },
+    { id: 6, number: '06', title: 'Project 06', description: '게임 메커니즘 실험', tags: ['GAME', 'CANVAS'], status: 'coming-soon', link: null, repo: null },
+    { id: 7, number: '07', title: 'Project 07', description: '디자인 시스템 실험', tags: ['DESIGN', 'CSS'], status: 'coming-soon', link: null, repo: null },
+    { id: 8, number: '08', title: 'Project 08', description: '오픈소스 기여 실험', tags: ['OSS', 'COMMUNITY'], status: 'coming-soon', link: null, repo: null }
+  ];
+
+  var statusLabel = {
+    'coming-soon': 'COMING SOON',
+    'in-progress': 'IN PROGRESS',
+    'done': 'DONE'
+  };
+  var statusClass = {
+    'coming-soon': 'is-coming-soon',
+    'in-progress': 'is-in-progress',
+    'done': 'is-done'
+  };
+  var hoverLabel = {
+    'coming-soon': '> ACCESS DENIED'
+  };
+  var TYPE_STEP_MS = 25;
+
+  /* ---------- render project cards ---------- */
+  var projectGrid = document.getElementById('projectGrid');
+
+  projects.forEach(function (project) {
+    var card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'project-card';
+    card.dataset.id = project.id;
+
+    var no = document.createElement('p');
+    no.className = 'project-card__no';
+    no.textContent = project.number;
+
+    var badge = document.createElement('span');
+    badge.className = 'project-card__badge ' + statusClass[project.status];
+    var defaultText = statusLabel[project.status];
+    var hoverText = hoverLabel[project.status];
+    badge.textContent = defaultText;
+
+    var desc = document.createElement('p');
+    desc.className = 'project-card__desc';
+    desc.textContent = project.description;
+
+    var tags = document.createElement('p');
+    tags.className = 'project-card__tags';
+    tags.textContent = project.tags.join(' · ');
+
+    card.appendChild(no);
+    card.appendChild(badge);
+    card.appendChild(desc);
+    card.appendChild(tags);
+    card.addEventListener('click', function () { openModal(project, card); });
+
+    if (hoverText) {
+      var typeTimer = null;
+
+      function stopTyping() {
+        clearTimeout(typeTimer);
+        typeTimer = null;
+      }
+
+      function playTo(text) {
+        stopTyping();
+        if (reduceMotion) {
+          badge.textContent = text;
+          return;
+        }
+        var i = 0;
+        badge.textContent = '';
+        (function step() {
+          i++;
+          badge.textContent = text.slice(0, i);
+          if (i < text.length) typeTimer = setTimeout(step, TYPE_STEP_MS);
+        })();
+      }
+
+      function revert() {
+        stopTyping();
+        badge.textContent = defaultText;
+      }
+
+      card.addEventListener('mouseenter', function () { playTo(hoverText); });
+      card.addEventListener('mouseleave', revert);
+      card.addEventListener('focus', function () { playTo(hoverText); });
+      card.addEventListener('blur', revert);
+    }
+
+    projectGrid.appendChild(card);
+  });
+
+  /* ---------- modal ---------- */
+  var modalOverlay = document.getElementById('modalOverlay');
+  var modal = document.getElementById('modal');
+  var modalTitle = document.getElementById('modalTitle');
+  var modalStatus = document.getElementById('modalStatus');
+  var modalDesc = document.getElementById('modalDesc');
+  var modalTags = document.getElementById('modalTags');
+  var modalClose = document.getElementById('modalClose');
+  var modalTrigger = null;
+
+  function getFocusable() {
+    return modal.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+  }
+
+  function openModal(project, trigger) {
+    modalTrigger = trigger;
+    modalTitle.textContent = 'PROJECT ' + project.number;
+    modalStatus.textContent = 'STATUS: ' + statusLabel[project.status];
+    modalDesc.textContent = project.description + '. 실험이 진행 중입니다. 공개 시점은 미정입니다.';
+    modalTags.textContent = project.tags.join(' · ');
+
+    modalOverlay.classList.add('active');
+    document.body.classList.add('modal-open');
+    modalClose.focus();
+
+    document.addEventListener('keydown', onModalKeydown);
+  }
+
+  function closeModal() {
+    modalOverlay.classList.remove('active');
+    document.body.classList.remove('modal-open');
+    document.removeEventListener('keydown', onModalKeydown);
+    if (modalTrigger) modalTrigger.focus();
+    modalTrigger = null;
+  }
+
+  function onModalKeydown(e) {
+    if (e.key === 'Escape') {
+      closeModal();
+      return;
+    }
+    if (e.key === 'Tab') {
+      var focusable = getFocusable();
+      var first = focusable[0];
+      var last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  }
+
+  modalClose.addEventListener('click', closeModal);
+  modalOverlay.addEventListener('click', function (e) {
+    if (e.target === modalOverlay) closeModal();
+  });
+})();
+</script>
+
+</body>
+</html>
